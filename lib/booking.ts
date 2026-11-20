@@ -14,7 +14,7 @@ export type BookingInput = {
   isAgent: boolean;
   agentName?: string;
   underWhom?: string;
-  createdBy?: string;
+  createdBy?: string |null;
 };
 
 
@@ -26,7 +26,7 @@ export async function createBooking(input: BookingInput) {
   try {
     await session.withTransaction(async () => {
       let boat = null;
-      let rooms = input.roomsBooked;
+      const rooms = input.roomsBooked;
 
       // Houseboat is mandatory for individual bookings
       if (input.bookingType === "individual" && !input.houseboatId) {
@@ -66,7 +66,6 @@ export async function createBooking(input: BookingInput) {
             throw new Error("Sharing bookings already exist");
           }
 
-          rooms = boat.totalRooms;
         } else {
           const usedRooms = existing.reduce(
             (sum, b) => sum + b.roomsBooked,
@@ -231,10 +230,10 @@ export async function updateBooking(bookingId: string, input: BookingInput) {
       }
 
       const usedRooms = existing.reduce((sum, b) => sum + b.roomsBooked, 0);
-      const rooms = input.bookingType === "individual" ? targetBoat.totalRooms : input.roomsBooked;
-      if (input.bookingType === "individual" && input.roomsBooked !== targetBoat.totalRooms) {
-        throw new Error(`Individual booking must occupy all ${targetBoat.totalRooms} rooms`);
-      }
+      const rooms =  input.roomsBooked;
+      // if (input.bookingType === "individual" && input.roomsBooked !== targetBoat.totalRooms) {
+      //   throw new Error(`Individual booking must occupy all ${targetBoat.totalRooms} rooms`);
+      // }
       if (usedRooms + rooms > targetBoat.totalRooms) {
         throw new Error(`Only ${Math.max(0, targetBoat.totalRooms - usedRooms)} room(s) are available`);
       }

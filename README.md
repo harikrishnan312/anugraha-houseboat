@@ -57,7 +57,7 @@ A small operational booking app built with Next.js App Router, TypeScript, Mongo
 
 ## Booking rules
 
-- An individual booking occupies every room in the houseboat.
+<!-- - An individual booking occupies every room in the houseboat. -->
 - An individual booking cannot coexist with any other confirmed booking on the same boat/date.
 - Sharing bookings can coexist while the sum of rooms does not exceed the boat's room count.
 - Cancelled bookings do not count toward room occupancy.

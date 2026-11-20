@@ -26,13 +26,15 @@ export default function Dashboard() {
     "totalFleetRooms": number,
     "totalBookedRooms": number,
     "availableFleetRooms": number,
-  }| null>(null);
+  } | null>(null);
   const [tab, setTab] = useState("dashboard");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
   const [showBooking, setShowBooking] = useState(false);
+  const [loadingSubmit, setLoadingSubmit] = useState(false);
   const [showBoat, setShowBoat] = useState(false);
   const [editingBoat, setEditingBoat] = useState<Boat | null>(null);
+  const [editingBookingId, setEditingBookingId] = useState<string | null>(null);
 
   const [bookingForm, setBookingForm] = useState({
     houseboatId: "", bookingDate: today(), bookingType: "sharing", roomsBooked: "1",
@@ -76,21 +78,61 @@ export default function Dashboard() {
   async function submitBooking(e: React.FormEvent) {
     e.preventDefault();
     setMessage("");
+
+    const isEditing = !!editingBookingId;
+
     const payload = {
-      ...bookingForm, roomsBooked: Number(bookingForm.roomsBooked),
-      totalAmount: Number(bookingForm.totalAmount), advanceAmount: Number(bookingForm.advanceAmount)
+      ...bookingForm,
+      roomsBooked: Number(bookingForm.roomsBooked),
+      totalAmount: Number(bookingForm.totalAmount),
+      advanceAmount: Number(bookingForm.advanceAmount),
     };
-    const res = await fetch("/api/bookings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+
+    const res = await fetch(
+      isEditing
+        ? `/api/bookings/${editingBookingId}`
+        : "/api/bookings",
+      {
+        method: isEditing ? "PATCH" : "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      }
+    );
+
     const result = await res.json();
-    if (!res.ok) { setMessage(result.message || "Booking failed"); return; }
+
+    if (!res.ok) {
+      setMessage(result.message || "Booking failed");
+      return;
+    }
+
     setShowBooking(false);
-    setBookingForm({ ...bookingForm, clientName: "", mobile: "", totalAmount: "0", advanceAmount: "0" });
+    setEditingBookingId(null);
+
+    setBookingForm({
+      ...bookingForm,
+      clientName: "",
+      mobile: "",
+      totalAmount: "0",
+      advanceAmount: "0",
+    });
+
     await load();
-    setMessage("Booking created successfully");
+
+    setLoadingSubmit(false);
+    setMessage(
+      isEditing
+        ? "Booking updated successfully"
+        : "Booking created successfully"
+    );
   }
 
   async function submitBoat(e: React.FormEvent) {
     e.preventDefault();
+    setLoadingSubmit(true);
+    setMessage("");
     const url = editingBoat ? `/api/houseboats/${editingBoat._id}` : "/api/houseboats";
     const res = await fetch(url, {
       method: editingBoat ? "PATCH" : "POST",
@@ -102,6 +144,7 @@ export default function Dashboard() {
     setShowBoat(false); setEditingBoat(null);
     setBoatForm({ boatName: "", totalRooms: "1", status: "active" });
     await load(); setMessage("Houseboat saved");
+    setLoadingSubmit(false);
   }
 
   async function cancelBooking(id: string) {
@@ -110,6 +153,24 @@ export default function Dashboard() {
     const result = await res.json();
     if (!res.ok) { setMessage(result.message || "Cancellation failed"); return; }
     await load(); setMessage("Booking cancelled");
+    
+  }
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  function editBooking(b: any) {
+    setEditingBookingId(b._id);
+    setBookingForm({
+      bookingType: b.bookingType,
+      roomsBooked: String(b.roomsBooked),
+      clientName: b.clientName,
+      mobile: b.mobile,
+      totalAmount: String(b.totalAmount),
+      advanceAmount: String(b.advanceAmount),
+      isAgent: b.isAgent, agentName: b.agentName || "",
+      underWhom: b.underWhom || "",
+      bookingDate: b.bookingDate?.slice(0, 10),
+      houseboatId: b.houseboatId?._id || b.houseboatId || "",
+    });
+    setShowBooking(true);
   }
 
   async function deleteBoat(id: string) {
@@ -158,42 +219,42 @@ export default function Dashboard() {
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <h3 className="mb-4 font-bold">Bookings for {date}</h3>
-            <BookingList bookings={bookings} cancelBooking={cancelBooking} />
+            <BookingList bookings={bookings} cancelBooking={cancelBooking} editBooking={editBooking} />
           </div>
         </section>
       </>}
 
-      {tab === "bookings" && <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><h3 className="mb-4 font-bold">Bookings for selected date</h3><BookingList bookings={bookings} cancelBooking={cancelBooking} /></section>}
+      {tab === "bookings" && <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><h3 className="mb-4 font-bold">Bookings for selected date</h3><BookingList bookings={bookings} cancelBooking={cancelBooking} editBooking={editBooking} /></section>}
 
       {tab === "houseboats" && <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><h3 className="mb-4 font-bold">Houseboats</h3><div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="border-b text-slate-500"><tr><th className="p-3">Name</th><th className="p-3">Rooms</th><th className="p-3">Status</th><th className="p-3">Actions</th></tr></thead><tbody>{boats.map(b => <tr key={b._id} className="border-b last:border-0"><td className="p-3 font-semibold">{b.boatName}</td><td className="p-3">{b.totalRooms}</td><td className="p-3 capitalize">{b.status}</td><td className="p-3"><div className="flex gap-2"><button className="text-cyan-700" onClick={() => { setEditingBoat(b); setBoatForm({ boatName: b.boatName, totalRooms: String(b.totalRooms), status: b.status }); setShowBoat(true); }}>Edit</button><button className="text-red-600" onClick={() => deleteBoat(b._id)}>Delete</button></div></td></tr>)}</tbody></table>{boats.length === 0 && <p className="p-4 text-sm text-slate-500">No houseboats found.</p>}</div></section>}
 
       {tab === "reports" && <Reports date={date} />}
 
-      {showBooking && <Modal title="Create booking" close={() => setShowBooking(false)}><form onSubmit={submitBooking} className="grid gap-3 sm:grid-cols-2">
+      {showBooking && <Modal title={editingBookingId ? "Edit booking" : "Create booking"} close={() => setShowBooking(false)}><form onSubmit={submitBooking} className="grid gap-3 sm:grid-cols-2">
         <Field label="Houseboat"><select required={bookingForm.bookingType === "individual" || bookingForm.bookingType === ""} value={bookingForm.houseboatId} onChange={e => setBookingForm({ ...bookingForm, houseboatId: e.target.value })} className="field"><option value="">Select houseboat</option>{boats.filter(b => b.status === "active").map(b => <option key={b._id} value={b._id}>{b.boatName} ({b.totalRooms} rooms)</option>)}</select></Field>
         <Field label="Booking date"><input required type="date" value={bookingForm.bookingDate} onChange={e => setBookingForm({ ...bookingForm, bookingDate: e.target.value })} className="field" /></Field>
         <Field label="Booking type"><select value={bookingForm.bookingType} onChange={e => setBookingForm({ ...bookingForm, bookingType: e.target.value, roomsBooked: e.target.value === "individual" ? String(boats.find(b => b._id === bookingForm.houseboatId)?.totalRooms || 1) : "1" })} className="field"><option value="sharing">Sharing</option><option value="individual">Individual (entire boat)</option></select></Field>
-        <Field label="Rooms"><input required min="1" type="number" value={bookingForm.roomsBooked} disabled={bookingForm.bookingType === "individual"} onChange={e => setBookingForm({ ...bookingForm, roomsBooked: e.target.value })} className="field" /></Field>
+        <Field label="Rooms"><input required min="1" type="number" value={bookingForm.roomsBooked} onChange={e => setBookingForm({ ...bookingForm, roomsBooked: e.target.value })} className="field" /></Field>
         <Field label="Customer name"><input value={bookingForm.clientName} onChange={e => setBookingForm({ ...bookingForm, clientName: e.target.value })} className="field" /></Field>
         <Field label="Mobile"><input value={bookingForm.mobile} onChange={e => setBookingForm({ ...bookingForm, mobile: e.target.value })} className="field" /></Field>
         <Field label="Total amount"><input required min="0" type="number" value={bookingForm.totalAmount} onChange={e => setBookingForm({ ...bookingForm, totalAmount: e.target.value })} className="field" /></Field>
         <Field label="Advance amount"><input required min="0" type="number" value={bookingForm.advanceAmount} onChange={e => setBookingForm({ ...bookingForm, advanceAmount: e.target.value })} className="field" /></Field>
         <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={bookingForm.isAgent} onChange={e => setBookingForm({ ...bookingForm, isAgent: e.target.checked })} /> Booking through agent</label>
         {bookingForm.isAgent && <><Field label="Agent name"><input value={bookingForm.agentName} onChange={e => setBookingForm({ ...bookingForm, agentName: e.target.value })} className="field" /></Field><Field label="Under whom"><input value={bookingForm.underWhom} onChange={e => setBookingForm({ ...bookingForm, underWhom: e.target.value })} className="field" /></Field></>}
-        <div className="flex justify-end gap-2 sm:col-span-2"><button type="button" onClick={() => setShowBooking(false)} className="rounded-lg border px-4 py-2">Close</button><button className="rounded-lg bg-cyan-700 px-4 py-2 font-semibold text-white">Save booking</button></div>
+        <div className="flex justify-end gap-2 sm:col-span-2"><button type="button" onClick={() => setShowBooking(false)} className="rounded-lg border px-4 py-2">Close</button><button disabled={loadingSubmit} className="rounded-lg bg-cyan-700 px-4 py-2 font-semibold text-white">{loadingSubmit ? "Submitting..." : editingBookingId ? "Update Booking" : "Add Booking"}</button></div>
       </form></Modal>}
 
       {showBoat && <Modal title={editingBoat ? "Edit houseboat" : "Add houseboat"} close={() => setShowBoat(false)}><form onSubmit={submitBoat} className="grid gap-3">
         <Field label="Houseboat name"><input required value={boatForm.boatName} onChange={e => setBoatForm({ ...boatForm, boatName: e.target.value })} className="field" /></Field>
         <Field label="Total rooms"><input required min="1" max="100" type="number" value={boatForm.totalRooms} onChange={e => setBoatForm({ ...boatForm, totalRooms: e.target.value })} className="field" /></Field>
         <Field label="Status"><select value={boatForm.status} onChange={e => setBoatForm({ ...boatForm, status: e.target.value })} className="field"><option value="active">Active</option><option value="inactive">Inactive</option></select></Field>
-        <div className="flex justify-end gap-2"><button type="button" onClick={() => setShowBoat(false)} className="rounded-lg border px-4 py-2">Close</button><button className="rounded-lg bg-cyan-700 px-4 py-2 text-white">Save</button></div>
+        <div className="flex justify-end gap-2"><button type="button" onClick={() => setShowBoat(false)} className="rounded-lg border px-4 py-2">Close</button><button disabled={loadingSubmit} className="rounded-lg bg-cyan-700 px-4 py-2 font-semibold text-white">{loadingSubmit ? "Submitting..." : "Save"}</button></div>
       </form></Modal>}
     </div>
   </main>;
 }
 
-function BookingList({ bookings, cancelBooking }: { bookings: Booking[]; cancelBooking: (id: string) => void }) {
+function BookingList({ bookings, cancelBooking, editBooking }: { bookings: Booking[]; cancelBooking: (id: string) => void; editBooking: (booking: Booking) => void }) {
   if (!bookings.length) return <p className="text-sm text-slate-500">No bookings for this date.</p>;
   return <div className="space-y-3">{bookings.map(b => {
     const boatName = typeof b.houseboatId === "object" ? b.houseboatId?.boatName : "Houseboat";
@@ -201,8 +262,23 @@ function BookingList({ bookings, cancelBooking }: { bookings: Booking[]; cancelB
       <div className="flex flex-wrap justify-between gap-2"><div><strong>{b.clientName}</strong><p className="text-xs text-slate-500">{boatName} · {b.mobile}</p></div><span className="rounded-full bg-cyan-50 px-2 py-1 text-xs capitalize text-cyan-800">{b.bookingType} · {b.roomsBooked} room(s)</span></div>
       <div className="mt-3 grid grid-cols-3 gap-2 text-xs"><div><p className="text-slate-500">Total</p><strong>{money(b.totalAmount)}</strong></div><div><p className="text-slate-500">Advance</p><strong>{money(b.advanceAmount)}</strong></div><div><p className="text-slate-500">Balance</p><strong>{money(b.balanceAmount)}</strong></div></div>
       {b.isAgent && <p className="mt-2 text-xs text-slate-500">Agent: {b.agentName || "—"} {b.underWhom ? `· ${b.underWhom}` : ""}</p>}
-      {b.status === "confirmed" && <button onClick={() => cancelBooking(b._id)} className="mt-3 text-xs font-semibold text-red-600">Cancel booking</button>}
-      {b.status === "cancelled" && <span className="mt-2 inline-block text-xs text-red-600">Cancelled</span>}
+      {b.status === "confirmed" && (
+        <div className="mt-3 flex items-center gap-4">
+          <button
+            onClick={() => cancelBooking(b._id)}
+            className="text-xs font-semibold text-red-600 hover:text-red-800"
+          >
+            Cancel booking
+          </button>
+
+          <button
+            onClick={() => editBooking(b)}
+            className="text-xs font-semibold text-blue-600 hover:text-blue-800"
+          >
+            Edit booking
+          </button>
+        </div>
+      )}     {b.status === "cancelled" && <span className="mt-2 inline-block text-xs text-red-600">Cancelled</span>}
     </div>;
   })}</div>;
 }
