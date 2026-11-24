@@ -7,7 +7,7 @@ type Booking = {
   _id: string; houseboatId: Boat | string; bookingDate: string; bookingType: string;
   roomsBooked: number; clientName: string; mobile: string; totalAmount: number;
   advanceAmount: number; balanceAmount: number; isAgent: boolean; agentName?: string;
-  underWhom?: string; status: string;
+  underWhom?: string; status: string; checkInStatus?: boolean; description?: string; count: number; cruiseType: string; createdBy?: string | null;
 };
 type Availability = { houseboat: Boat; totalRooms: number; bookedRooms: number; availableRooms: number; bookingType: string };
 
@@ -39,7 +39,7 @@ export default function Dashboard() {
   const [bookingForm, setBookingForm] = useState({
     houseboatId: "", bookingDate: today(), bookingType: "sharing", roomsBooked: "1",
     clientName: "", mobile: "", totalAmount: "0", advanceAmount: "0",
-    isAgent: false, agentName: "", underWhom: ""
+    isAgent: false, agentName: "", underWhom: "", checkInStatus: false, description: "", count: 1, cruiseType: "day_cruise"
   });
   const [boatForm, setBoatForm] = useState({ boatName: "", totalRooms: "1", status: "active" });
 
@@ -76,75 +76,96 @@ export default function Dashboard() {
   }, [availability, bookings]);
 
   async function submitBooking(e: React.FormEvent) {
-    e.preventDefault();
-    setMessage("");
+    try {
 
-    const isEditing = !!editingBookingId;
+      e.preventDefault();
+      setMessage("");
+      setLoadingSubmit(true);
 
-    const payload = {
-      ...bookingForm,
-      roomsBooked: Number(bookingForm.roomsBooked),
-      totalAmount: Number(bookingForm.totalAmount),
-      advanceAmount: Number(bookingForm.advanceAmount),
-    };
+      const isEditing = !!editingBookingId;
 
-    const res = await fetch(
-      isEditing
-        ? `/api/bookings/${editingBookingId}`
-        : "/api/bookings",
-      {
-        method: isEditing ? "PATCH" : "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(payload),
+      const payload = {
+        ...bookingForm,
+        roomsBooked: Number(bookingForm.roomsBooked),
+        totalAmount: Number(bookingForm.totalAmount),
+        advanceAmount: Number(bookingForm.advanceAmount),
+      };
+
+      const res = await fetch(
+        isEditing
+          ? `/api/bookings/${editingBookingId}`
+          : "/api/bookings",
+        {
+          method: isEditing ? "PATCH" : "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      const result = await res.json();
+
+      if (!res.ok) {
+        window.alert(result.message || "Booking failed");
+        setLoadingSubmit(false);
+        setMessage(result.message || "Booking failed");
+        return;
       }
-    );
 
-    const result = await res.json();
+      setShowBooking(false);
+      setEditingBookingId(null);
 
-    if (!res.ok) {
-      setMessage(result.message || "Booking failed");
-      return;
+      setBookingForm({
+        ...bookingForm,
+        clientName: "",
+        mobile: "",
+        totalAmount: "0",
+        advanceAmount: "0",
+      });
+
+      await load();
+
+      setLoadingSubmit(false);
+      setMessage(
+        isEditing
+          ? "Booking updated successfully"
+          : "Booking created successfully"
+      );
+    } catch (error) {
+      console.error("Error submitting booking:", error);
+      setMessage(error instanceof Error ? error.message : "Booking failed");
+      setLoadingSubmit(false);
     }
-
-    setShowBooking(false);
-    setEditingBookingId(null);
-
-    setBookingForm({
-      ...bookingForm,
-      clientName: "",
-      mobile: "",
-      totalAmount: "0",
-      advanceAmount: "0",
-    });
-
-    await load();
-
-    setLoadingSubmit(false);
-    setMessage(
-      isEditing
-        ? "Booking updated successfully"
-        : "Booking created successfully"
-    );
   }
 
   async function submitBoat(e: React.FormEvent) {
-    e.preventDefault();
-    setLoadingSubmit(true);
-    setMessage("");
-    const url = editingBoat ? `/api/houseboats/${editingBoat._id}` : "/api/houseboats";
-    const res = await fetch(url, {
-      method: editingBoat ? "PATCH" : "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...boatForm, totalRooms: Number(boatForm.totalRooms) })
-    });
-    const result = await res.json();
-    if (!res.ok) { setMessage(result.message || "Unable to save houseboat"); return; }
-    setShowBoat(false); setEditingBoat(null);
-    setBoatForm({ boatName: "", totalRooms: "1", status: "active" });
-    await load(); setMessage("Houseboat saved");
-    setLoadingSubmit(false);
+    try {
+      e.preventDefault();
+      setLoadingSubmit(true);
+      setMessage("");
+
+      const url = editingBoat ? `/api/houseboats/${editingBoat._id}` : "/api/houseboats";
+      const res = await fetch(url, {
+        method: editingBoat ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...boatForm, totalRooms: Number(boatForm.totalRooms) })
+      });
+
+      const result = await res.json();
+
+      if (!res.ok) { setMessage(result.message || "Unable to save houseboat"); return; }
+      setShowBoat(false); setEditingBoat(null);
+      setBoatForm({ boatName: "", totalRooms: "1", status: "active" });
+
+      await load(); setMessage("Houseboat saved");
+      setLoadingSubmit(false);
+    } catch (error) {
+      console.error("Error submitting houseboat:", error);
+      setMessage(error instanceof Error ? error.message : "Failed to save houseboat");
+      setLoadingSubmit(false);
+    }
+
   }
 
   async function cancelBooking(id: string) {
@@ -153,7 +174,7 @@ export default function Dashboard() {
     const result = await res.json();
     if (!res.ok) { setMessage(result.message || "Cancellation failed"); return; }
     await load(); setMessage("Booking cancelled");
-    
+
   }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   function editBooking(b: any) {
@@ -167,6 +188,10 @@ export default function Dashboard() {
       advanceAmount: String(b.advanceAmount),
       isAgent: b.isAgent, agentName: b.agentName || "",
       underWhom: b.underWhom || "",
+      checkInStatus: b.checkInStatus || false,
+      description: b.description || "",
+      count: b.count || 1,
+      cruiseType: b.cruiseType || "day_cruise",
       bookingDate: b.bookingDate?.slice(0, 10),
       houseboatId: b.houseboatId?._id || b.houseboatId || "",
     });
@@ -230,19 +255,35 @@ export default function Dashboard() {
 
       {tab === "reports" && <Reports date={date} />}
 
-      {showBooking && <Modal title={editingBookingId ? "Edit booking" : "Create booking"} close={() => setShowBooking(false)}><form onSubmit={submitBooking} className="grid gap-3 sm:grid-cols-2">
-        <Field label="Houseboat"><select required={bookingForm.bookingType === "individual" || bookingForm.bookingType === ""} value={bookingForm.houseboatId} onChange={e => setBookingForm({ ...bookingForm, houseboatId: e.target.value })} className="field"><option value="">Select houseboat</option>{boats.filter(b => b.status === "active").map(b => <option key={b._id} value={b._id}>{b.boatName} ({b.totalRooms} rooms)</option>)}</select></Field>
-        <Field label="Booking date"><input required type="date" value={bookingForm.bookingDate} onChange={e => setBookingForm({ ...bookingForm, bookingDate: e.target.value })} className="field" /></Field>
-        <Field label="Booking type"><select value={bookingForm.bookingType} onChange={e => setBookingForm({ ...bookingForm, bookingType: e.target.value, roomsBooked: e.target.value === "individual" ? String(boats.find(b => b._id === bookingForm.houseboatId)?.totalRooms || 1) : "1" })} className="field"><option value="sharing">Sharing</option><option value="individual">Individual (entire boat)</option></select></Field>
-        <Field label="Rooms"><input required min="1" type="number" value={bookingForm.roomsBooked} onChange={e => setBookingForm({ ...bookingForm, roomsBooked: e.target.value })} className="field" /></Field>
-        <Field label="Customer name"><input value={bookingForm.clientName} onChange={e => setBookingForm({ ...bookingForm, clientName: e.target.value })} className="field" /></Field>
-        <Field label="Mobile"><input value={bookingForm.mobile} onChange={e => setBookingForm({ ...bookingForm, mobile: e.target.value })} className="field" /></Field>
-        <Field label="Total amount"><input required min="0" type="number" value={bookingForm.totalAmount} onChange={e => setBookingForm({ ...bookingForm, totalAmount: e.target.value })} className="field" /></Field>
-        <Field label="Advance amount"><input required min="0" type="number" value={bookingForm.advanceAmount} onChange={e => setBookingForm({ ...bookingForm, advanceAmount: e.target.value })} className="field" /></Field>
-        <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={bookingForm.isAgent} onChange={e => setBookingForm({ ...bookingForm, isAgent: e.target.checked })} /> Booking through agent</label>
-        {bookingForm.isAgent && <><Field label="Agent name"><input value={bookingForm.agentName} onChange={e => setBookingForm({ ...bookingForm, agentName: e.target.value })} className="field" /></Field><Field label="Under whom"><input value={bookingForm.underWhom} onChange={e => setBookingForm({ ...bookingForm, underWhom: e.target.value })} className="field" /></Field></>}
-        <div className="flex justify-end gap-2 sm:col-span-2"><button type="button" onClick={() => setShowBooking(false)} className="rounded-lg border px-4 py-2">Close</button><button disabled={loadingSubmit} className="rounded-lg bg-cyan-700 px-4 py-2 font-semibold text-white">{loadingSubmit ? "Submitting..." : editingBookingId ? "Update Booking" : "Add Booking"}</button></div>
-      </form></Modal>}
+      {showBooking && <Modal title={editingBookingId ? "Edit booking" : "Create booking"} close={() => {
+        setShowBooking(false)
+        setBookingForm({
+          houseboatId: "", bookingDate: today(), bookingType: "sharing", roomsBooked: "1",
+          clientName: "", mobile: "", totalAmount: "0", advanceAmount: "0",
+          isAgent: false, agentName: "", underWhom: "", checkInStatus: false, description: "", count: 1, cruiseType: "day_cruise"
+        });
+        setMessage(""); setEditingBookingId(null);
+      }}><form onSubmit={submitBooking} className="grid gap-3 sm:grid-cols-2">
+          <Field label="Houseboat"><select required={bookingForm.bookingType === "individual" || bookingForm.bookingType === ""} value={bookingForm.houseboatId} onChange={e => setBookingForm({ ...bookingForm, houseboatId: e.target.value })} className="field"><option value="">Select houseboat</option>{boats.filter(b => b.status === "active").map(b => <option key={b._id} value={b._id}>{b.boatName} ({b.totalRooms} rooms)</option>)}</select></Field>
+          <Field label="Booking date"><input required type="date" value={bookingForm.bookingDate} onChange={e => setBookingForm({ ...bookingForm, bookingDate: e.target.value })} className="field" /></Field>
+          <Field label="Booking type"><select value={bookingForm.bookingType} onChange={e => setBookingForm({ ...bookingForm, bookingType: e.target.value, roomsBooked: e.target.value === "individual" ? String(boats.find(b => b._id === bookingForm.houseboatId)?.totalRooms || 1) : "1" })} className="field"><option value="sharing">Sharing</option><option value="individual">Individual (entire boat)</option></select></Field>
+          <Field label="Cruise type"><select value={bookingForm.cruiseType} onChange={e => setBookingForm({ ...bookingForm, cruiseType: e.target.value })} className="field">
+            <option value="day_cruise">Day Cruise</option>
+            <option value="over_night">Over Night</option>
+            <option value="deluxe">Deluxe</option>
+          </select></Field>
+          <Field label="Rooms"><input required min="1" type="number" value={bookingForm.roomsBooked} disabled={bookingForm.bookingType === "individual"} onChange={e => setBookingForm({ ...bookingForm, roomsBooked: e.target.value })} className="field" /></Field>
+          <Field label="Customer name"><input value={bookingForm.clientName} onChange={e => setBookingForm({ ...bookingForm, clientName: e.target.value })} className="field" /></Field>
+          <Field label="Total amount"><input required min="0" type="number" value={bookingForm.totalAmount} onChange={e => setBookingForm({ ...bookingForm, totalAmount: e.target.value })} className="field" /></Field>
+          <Field label="Mobile"><input value={bookingForm.mobile} onChange={e => setBookingForm({ ...bookingForm, mobile: e.target.value })} className="field" /></Field>
+          <Field label="Advance amount"><input required min="0" type="number" value={bookingForm.advanceAmount} onChange={e => setBookingForm({ ...bookingForm, advanceAmount: e.target.value })} className="field" /></Field>
+          <Field label="Description"><input value={bookingForm.description} onChange={e => setBookingForm({ ...bookingForm, description: e.target.value })} className="field" /></Field>
+          <Field label="No.of Persons"><input required min="1" type="number" value={bookingForm.count} onChange={e => setBookingForm({ ...bookingForm, count: parseInt(e.target.value) || 1 })} className="field" /></Field>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={bookingForm.checkInStatus} onChange={e => setBookingForm({ ...bookingForm, checkInStatus: e.target.checked })} /> Checked in</label>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={bookingForm.isAgent} onChange={e => setBookingForm({ ...bookingForm, isAgent: e.target.checked })} /> Booking through agent</label>
+          {bookingForm.isAgent && <><Field label="Agent name"><input value={bookingForm.agentName} onChange={e => setBookingForm({ ...bookingForm, agentName: e.target.value })} className="field" /></Field><Field label="Under whom"><input value={bookingForm.underWhom} onChange={e => setBookingForm({ ...bookingForm, underWhom: e.target.value })} className="field" /></Field></>}
+          <div className="flex justify-end gap-2 sm:col-span-2"><button type="button" onClick={() => setShowBooking(false)} className="rounded-lg border px-4 py-2">Close</button><button disabled={loadingSubmit} className="rounded-lg bg-cyan-700 px-4 py-2 font-semibold text-white">{loadingSubmit ? "Submitting..." : editingBookingId ? "Update Booking" : "Add Booking"}</button></div>
+        </form></Modal>}
 
       {showBoat && <Modal title={editingBoat ? "Edit houseboat" : "Add houseboat"} close={() => setShowBoat(false)}><form onSubmit={submitBoat} className="grid gap-3">
         <Field label="Houseboat name"><input required value={boatForm.boatName} onChange={e => setBoatForm({ ...boatForm, boatName: e.target.value })} className="field" /></Field>
@@ -261,6 +302,7 @@ function BookingList({ bookings, cancelBooking, editBooking }: { bookings: Booki
     return <div key={b._id} className="rounded-lg border border-slate-100 p-3">
       <div className="flex flex-wrap justify-between gap-2"><div><strong>{b.clientName}</strong><p className="text-xs text-slate-500">{boatName} · {b.mobile}</p></div><span className="rounded-full bg-cyan-50 px-2 py-1 text-xs capitalize text-cyan-800">{b.bookingType} · {b.roomsBooked} room(s)</span></div>
       <div className="mt-3 grid grid-cols-3 gap-2 text-xs"><div><p className="text-slate-500">Total</p><strong>{money(b.totalAmount)}</strong></div><div><p className="text-slate-500">Advance</p><strong>{money(b.advanceAmount)}</strong></div><div><p className="text-slate-500">Balance</p><strong>{money(b.balanceAmount)}</strong></div></div>
+      <div className="mt-3 grid grid-cols-3 gap-2 text-xs"><div><p className="text-slate-500">Persons</p><strong>{b.count}</strong></div><div><p className="text-slate-500">Description</p><strong>{b.description || "—"}</strong></div><div><p className="text-slate-500">Cruise type</p><strong>{b.cruiseType === "day_cruise" ? "Day Cruise" : b.cruiseType === "over_night" ? "Over Night" : "Deluxe"}</strong></div><div><p className="text-slate-500">Checked In</p><strong>{b.checkInStatus ? "Yes" : "No"}</strong></div></div>
       {b.isAgent && <p className="mt-2 text-xs text-slate-500">Agent: {b.agentName || "—"} {b.underWhom ? `· ${b.underWhom}` : ""}</p>}
       {b.status === "confirmed" && (
         <div className="mt-3 flex items-center gap-4">

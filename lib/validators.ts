@@ -25,6 +25,10 @@ export const bookingSchema = z.object({
   totalAmount: z.coerce.number().min(0),
   advanceAmount: z.coerce.number().min(0),
   isAgent: z.boolean().default(false),
+  checkInStatus: z.boolean().default(false),
+  description: z.string().trim().max(500).optional().default(""),
+  count: z.coerce.number().int().min(1).default(1),
+  cruiseType: z.enum(["day_cruise", "over_night", "deluxe"]),
   agentName: z.string().trim().max(120).optional().default(""),
   underWhom: z.string().trim().max(120).optional().default(""),
   createdBy: z.string().optional()
