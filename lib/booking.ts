@@ -13,7 +13,7 @@ export type BookingInput = {
   advanceAmount: number;
   isAgent: boolean;
   count: number;
-  cruiseType: "day_cruise" | "over_night" | "deluxe";
+  cruiseType: "day_cruise" | "over_night" | "deluxe" | "premium";
   checkInStatus?: boolean;
   description?: string;
   agentName?: string;
