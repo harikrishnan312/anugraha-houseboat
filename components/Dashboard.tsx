@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import LogoutButton from "@/components/LogoutButton";
 
 type Boat = { _id: string; boatName: string; totalRooms: number; status: string };
 type Booking = {
@@ -216,39 +217,41 @@ export default function Dashboard() {
             🚤
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[.25em] text-cyan-300">Operations</p>
             <h1 className="bg-gradient-to-r from-white via-cyan-100 to-cyan-300 bg-clip-text text-2xl font-bold text-transparent">
-              Houseboat Manager
+              Anugraha Houseboat Manager
             </h1>
           </div>
         </div>
 
         {/* Nav tabs */}
-        <div className="flex flex-wrap gap-2 rounded-2xl bg-slate-800/60 p-1.5 ring-1 ring-white/10 backdrop-blur">
-          {nav.map((n) => {
-            const icons: Record<string, string> = {
-              dashboard: "📊",
-              bookings: "📅",
-              houseboats: "🚤",
-              reports: "📈",
-              settings: "⚙️",
-            };
-            const active = tab === n;
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap gap-2 rounded-2xl bg-slate-800/60 p-1.5 ring-1 ring-white/10 backdrop-blur">
+            {nav.map((n) => {
+              const icons: Record<string, string> = {
+                dashboard: "📊",
+                bookings: "📅",
+                houseboats: "🚤",
+                reports: "📈",
+                settings: "⚙️",
+              };
+              const active = tab === n;
 
-            return (
-              <button
-                key={n}
-                onClick={() => setTab(n)}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm capitalize transition active:scale-95 ${active
-                  ? "bg-gradient-to-r from-cyan-400 to-blue-500 font-semibold text-slate-950 shadow-lg shadow-cyan-500/30"
-                  : "text-slate-300 hover:bg-slate-700/70 hover:text-white"
-                  }`}
-              >
-                <span>{icons[n] ?? "•"}</span>
-                {n}
-              </button>
-            );
-          })}
+              return (
+                <button
+                  key={n}
+                  onClick={() => setTab(n)}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-sm capitalize transition active:scale-95 ${active
+                    ? "bg-gradient-to-r from-cyan-400 to-blue-500 font-semibold text-slate-950 shadow-lg shadow-cyan-500/30"
+                    : "text-slate-300 hover:bg-slate-700/70 hover:text-white"
+                    }`}
+                >
+                  <span>{icons[n] ?? "•"}</span>
+                  {n}
+                </button>
+              );
+            })}
+          </div>
+          <LogoutButton />
         </div>
       </div>
     </header>
